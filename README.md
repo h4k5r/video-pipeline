@@ -17,6 +17,8 @@ You need the Antigravity CLI (`agy`) installed and signed in, and Claude Code if
 
 ## Setup
 
+New to this? Follow [`SETUP.md`](SETUP.md), a step-by-step guide that assumes no programming knowledge.
+
 ```powershell
 git clone -b windows-low-spec https://github.com/h4k5r/video-pipeline.git
 cd video-pipeline
@@ -48,6 +50,7 @@ For graphs, copy [`edits/example_graphics.py`](edits/example_graphics.py), chang
 
 ```
 raw/        source footage (never modified)
+reference/  videos whose editing style you want to match
 converted/  smaller working copies
 work/       transcripts, frames and notes
 edits/      cut lists and graph scripts
@@ -60,4 +63,4 @@ Footage, renders, analysis files and your own edit files are ignored by git.
 
 ## Privacy
 
-`analyze.py` and `review.py` send video to Google through `agy`. For private footage, run `analyze.py --no-gemini` and skip the review step. If you work through Claude Code, the transcripts and frames Claude reads are sent to Anthropic.
+`analyze.py`, `style.py` and `review.py` send video to Google through `agy`. For private footage, run `analyze.py --no-gemini` and skip the review step. If you work through Claude Code, the transcripts and frames Claude reads are sent to Anthropic.
