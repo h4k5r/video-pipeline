@@ -20,5 +20,5 @@ layer(6.0, 12.0, lambda d: (arrow(d, 540, 352, 540, 418), box(d, 370, 420, 340, 
 (ROOT / f"edits/{NAME}.json").write_text(json.dumps({
     "source": f"converted/{NAME}.mp4", "size": [1080, 1920],
     "keep": [{"start": 0.0, "end": 12.0}],
-    "overlays": overlays}, indent=1))
+    "overlays": overlays}, indent=1), encoding="utf-8")
 print(len(overlays), "layers")

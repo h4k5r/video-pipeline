@@ -18,8 +18,7 @@ import argparse, json, re, subprocess
 from pathlib import Path
 
 from analyze import transcribe
-
-ROOT = Path(__file__).resolve().parent.parent
+from common import ROOT, WINDOWS, encoder
 
 ASS_HEADER = """[Script Info]
 ScriptType: v4.00+
@@ -80,8 +79,9 @@ def write_ass(words, edit, duration, path):
         end = find(words, until, start) if isinstance(until, str) else start + until
         tag = f"{{\\pos({t['x']},{t['y']})\\fad(150,150)}}"
         events.append((1, start, min(end, duration), t.get("style", "Item"), tag + t["text"]))
-    path.write_text(ASS_HEADER + "".join(
-        f"Dialogue: {layer},{stamp(a)},{stamp(b)},{style},{text}\n" for layer, a, b, style, text in events))
+    header = ASS_HEADER.replace("Noto Sans", "Nirmala UI") if WINDOWS else ASS_HEADER  # covers Tamil
+    path.write_text(header + "".join(
+        f"Dialogue: {layer},{stamp(a)},{stamp(b)},{style},{text}\n" for layer, a, b, style, text in events), encoding="utf-8")
 
 def audio_parts(keep):
     parts = []
@@ -141,7 +141,7 @@ def main():
     ap.add_argument("edit", type=Path)
     ap.add_argument("--final", action="store_true", help="full resolution; default is a 480p preview")
     a = ap.parse_args()
-    edit = json.loads(a.edit.read_text())
+    edit = json.loads(a.edit.read_text(encoding="utf-8-sig"))
     source = ROOT / edit["source"]
     keep = edit["keep"]
     if not keep or any(k["end"] <= k["start"] or k["start"] < 0 for k in keep):
@@ -163,9 +163,9 @@ def main():
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-filter_complex",
                         ";".join(audio_parts(keep)), "-map", "[ac]", "-ac", "1", "-ar", "16000",
                         str(wav)], check=True)
-        words = [w for s in transcribe(wav, "large-v3")["segments"] for w in s["words"]]
+        words = [w for s in transcribe(wav, "large-v3-turbo")["segments"] for w in s["words"]]
         write_ass(words, edit, sum(k["end"] - k["start"] for k in keep), ass)
-        filters.append(f"ass={ass.relative_to(ROOT)}:shaping=complex")  # needed for Tamil, Hindi etc.
+        filters.append(f"ass={ass.relative_to(ROOT).as_posix()}:shaping=complex")  # needed for Tamil, Hindi etc.
     if not a.final:
         filters.append("scale=-2:480" if width >= height else "scale=540:-2")
     extra, last = overlay_parts(edit, 2 if edit.get("background") else 1)
@@ -181,9 +181,13 @@ def main():
                    str(sum(k["end"] - k["start"] for k in keep)), "-i", o["image"]]
     (ROOT / "out").mkdir(exist_ok=True)
     out = ROOT / "out" / f"{a.edit.stem}{'' if a.final else '_preview'}.mp4"
-    quality = ["-preset", "p6", "-cq", "20"] if a.final else ["-preset", "p4", "-cq", "26"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(parts),
-                    "-map", "[v]", "-map", "[a]", "-c:v", "h264_nvenc", *quality, "-b:v", "0",
+    video = encoder(20, "p5") if a.final else encoder(26, "p4")
+    # a long graph can exceed the Windows command-line limit, so pass it as a file
+    graph = ROOT / "work" / f"{a.edit.stem}.filtergraph"
+    graph.parent.mkdir(exist_ok=True)
+    graph.write_text(";".join(parts), encoding="utf-8")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-/filter_complex", str(graph),
+                    "-map", "[v]", "-map", "[a]", *video,
                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                     "-movflags", "+faststart", str(out)], check=True, cwd=ROOT)
     print(out)

@@ -23,17 +23,23 @@ Private footage: yes/no   (yes = nothing is sent to Gemini)
 - Show a preview before the final render.
 - Never modify `raw/`. Delete footage only when asked.
 
+## Machine limits (Windows laptop, RTX 3050 6 GB, 16 GB RAM)
+- Edit at 1080p. Use `convert.py --4k` and a 4K `size` only when asked.
+- Run one heavy job at a time (transcription, conversion or render).
+- About 50 GB is free: check space before converting, and ask before deleting anything.
+- In `edits/*.json`, `crop_*` values are pixels at the `size` you work in.
+
 ## 3. Steps
 
 | # | Step | Command | Done when |
 |---|------|---------|-----------|
 | 1 | Add the clip to `raw/` (or download with `yt-dlp`) | | file is there |
-| 2 | Convert if 8K or over about 40 Mbps | `scripts/convert.sh "raw/<file>" <name>` | `converted/<name>.mp4` exists |
+| 2 | Convert anything above 1080p | `uv run scripts/convert.py "raw/<file>" <name>` | `converted/<name>.mp4` exists |
 | 3 | Analyse | `uv run scripts/analyze.py converted/<name>.mp4` | notes are in `work/<name>/` |
 | 4 | Plan the cuts and graphs | read `agy_transcript.txt`, `silences.json`, `sheet.jpg`, `gemini.json` | plan agreed |
 | 5 | Write the edit | `edits/<name>.json`, or `edits/<name>_graphics.py` if there are graphs | |
 | 6 | Preview | `uv run scripts/render.py edits/<name>.json` | `out/<name>_preview.mp4` |
-| 7 | Quality check | `scripts/review.sh out/<name>_preview.mp4` | defects fixed and re-rendered |
+| 7 | Quality check | `uv run scripts/review.py out/<name>_preview.mp4` | defects fixed and re-rendered |
 | 8 | You watch it | | you approve |
 | 9 | Final | `uv run scripts/render.py edits/<name>.json --final` | `out/<name>.mp4` |
 

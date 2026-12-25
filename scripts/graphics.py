@@ -1,17 +1,26 @@
 """Reusable drawing helpers for animated graphs (see WORKFLOW.md)."""
-import re, subprocess
+import os, re, subprocess
 from pathlib import Path
+
+from common import ROOT, WINDOWS
+
+# Pillow needs FriBiDi to shape Tamil; on Windows setup.ps1 puts the DLL in tools/
+os.environ["PATH"] = f"{ROOT / 'tools'}{os.pathsep}{os.environ['PATH']}"
 from PIL import Image, ImageDraw, ImageFont, features
 
-ROOT = Path(__file__).resolve().parent.parent
-assert features.check("raqm"), "Pillow needs raqm to shape Tamil"
+assert features.check("raqm"), "Text shaping is unavailable. On Windows run setup.ps1 to install FriBiDi."
 
 WHITE, MUTED, PANEL = "#ffffff", "#a9bdd6", (12, 24, 44, 235)
 BLUE, GREEN, AMBER, RED = "#3b82f6", "#22c55e", "#f59e0b", "#ef4444"
 
 def font(size, tamil):
-    name = "NotoSansTamil" if tamil else "NotoSans"
-    path = subprocess.check_output(["fc-match", "-f", "%{file}", f"{name.replace('Sans', ' Sans ').strip()}:bold"], text=True)
+    if WINDOWS:
+        fonts = Path(os.environ["WINDIR"]) / "Fonts"
+        names = ["NirmalaB.ttf", "Nirmala.ttc"] if tamil else ["segoeuib.ttf", "arialbd.ttf"]
+        path = next(str(fonts / n) for n in names if (fonts / n).exists())
+    else:
+        family = "Noto Sans Tamil" if tamil else "Noto Sans"
+        path = subprocess.check_output(["fc-match", "-f", "%{file}", f"{family}:bold"], text=True)
     return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.RAQM)
 
 def text(d, x, y, s, size=36, fill=WHITE, width=None):
@@ -45,7 +54,7 @@ def layer(start, end, draw):
     box = (box[0] // 2 * 2, box[1] // 2 * 2, box[2], box[3])
     path = _out["dir"] / f"{len(overlays):02}.png"
     im.crop(box).save(path)
-    overlays.append({"image": str(path.relative_to(ROOT)), "x": box[0], "y": box[1], "start": start, "end": end})
+    overlays.append({"image": path.relative_to(ROOT).as_posix(), "x": box[0], "y": box[1], "start": start, "end": end})
 
 def box(d, x, y, w, h, label, colour=BLUE, size=36, sub=None):
     d.rounded_rectangle((x, y, x + w, y + h), 20, fill=PANEL, outline=colour, width=5)

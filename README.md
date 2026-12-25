@@ -11,25 +11,19 @@ It can:
 
 ## Requirements
 
-Built and used on Linux with an NVIDIA GPU.
+This branch targets a modest Windows 11 laptop: 6 cores, 16 GB RAM, an RTX 3050 6 GB and about 50 GB free. The `main` branch is the Linux version.
 
-| Tool | Used for |
-|------|----------|
-| `ffmpeg` with NVENC and libass | converting and rendering |
-| [`uv`](https://docs.astral.sh/uv/) | Python environment (Python 3.12 or 3.13) |
-| NVIDIA GPU | video encoding and Whisper transcription |
-| `agy` (Antigravity CLI), signed in | watching footage and reviewing renders |
-| Noto Sans and Noto Sans Tamil fonts | graphs and captions |
+You need the Antigravity CLI (`agy`) installed and signed in, and Claude Code if you want Claude to run the edit. The setup script installs ffmpeg, `uv`, yt-dlp, the Python packages and FriBiDi (through MSYS2, for Tamil text in graphs).
 
 ## Setup
 
-```bash
-git clone https://github.com/h4k5r/video-pipeline.git
+```powershell
+git clone -b windows-low-spec https://github.com/h4k5r/video-pipeline.git
 cd video-pipeline
-uv sync
+powershell -ExecutionPolicy Bypass -File setup.ps1
 ```
 
-The first analysis downloads the Whisper `large-v3` model (about 3 GB).
+The first analysis downloads the Whisper `large-v3-turbo` model.
 
 ## Usage
 
@@ -37,12 +31,12 @@ The easiest way is to open Claude Code in this folder, put a clip in `raw/`, and
 
 To run the steps yourself:
 
-```bash
-scripts/convert.sh "raw/My Clip.mp4" my_clip          # only for 8K or very high bitrate
+```powershell
+uv run scripts/convert.py "raw/My Clip.mp4" my_clip   # for anything above 1080p
 uv run scripts/analyze.py converted/my_clip.mp4       # transcript, silences, frames, Gemini notes
 # write edits/my_clip.json (format in WORKFLOW.md)
 uv run scripts/render.py edits/my_clip.json           # preview
-scripts/review.sh out/my_clip_preview.mp4             # Gemini lists defects
+uv run scripts/review.py out/my_clip_preview.mp4      # Gemini lists defects
 uv run scripts/render.py edits/my_clip.json --final   # final render
 ```
 
@@ -66,4 +60,4 @@ Footage, renders, analysis files and your own edit files are ignored by git.
 
 ## Privacy
 
-`analyze.py` and `review.sh` send video to Google through `agy`. For private footage, run `analyze.py --no-gemini` and skip the review step. If you work through Claude Code, the transcripts and frames Claude reads are sent to Anthropic.
+`analyze.py` and `review.py` send video to Google through `agy`. For private footage, run `analyze.py --no-gemini` and skip the review step. If you work through Claude Code, the transcripts and frames Claude reads are sent to Anthropic.
