@@ -8,3 +8,9 @@ dependencies = [
     "nvidia-cudnn-cu12",
     "pillow>=13.0.0",
 ]
+
+[tool.uv]
+required-environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
