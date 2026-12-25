@@ -10,3 +10,7 @@ __pycache__/
 edits/*
 !edits/example_graphics.py
 tools/
+
+# backgrounds differ per project
+assets/*
+!assets/.gitkeep
