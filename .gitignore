@@ -1,0 +1,11 @@
+raw/*
+!raw/.gitkeep
+work/
+out/
+converted/
+.venv/
+__pycache__/
+
+# per-video edits stay local; only the example is tracked
+edits/*
+!edits/example_graphics.py

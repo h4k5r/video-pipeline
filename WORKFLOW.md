@@ -1,0 +1,69 @@
+# Video editing workflow (generic template)
+
+## 1. Brief
+Copy this block into a new session and fill it in.
+
+```
+Clip:            raw/<file>
+Language spoken: (e.g. Tamil mixed with English)
+Output shape:    1080x1920 vertical / 1920x1080 landscape
+Cut:             mistakes, retakes, prompting, gaps   (always)
+Green screen:    replace with <background> / keep
+Graphs:          yes/no; label language
+Captions:        none / same language / translated to <language>
+Titles:          presenter name, headings, end card
+Colour grade:    light / none
+Private footage: yes/no   (yes = nothing is sent to Gemini)
+```
+
+## 2. Standing rules
+- Watching and listening is done by the Antigravity CLI (`agy`, Gemini). Claude reads its notes and still frames.
+- No other outside services or plugins.
+- Cut mistakes and gaps, not just add captions on top.
+- Show a preview before the final render.
+- Never modify `raw/`. Delete footage only when asked.
+
+## 3. Steps
+
+| # | Step | Command | Done when |
+|---|------|---------|-----------|
+| 1 | Add the clip to `raw/` (or download with `yt-dlp`) | | file is there |
+| 2 | Convert if 8K or over about 40 Mbps | `scripts/convert.sh "raw/<file>" <name>` | `converted/<name>.mp4` exists |
+| 3 | Analyse | `uv run scripts/analyze.py converted/<name>.mp4` | notes are in `work/<name>/` |
+| 4 | Plan the cuts and graphs | read `agy_transcript.txt`, `silences.json`, `sheet.jpg`, `gemini.json` | plan agreed |
+| 5 | Write the edit | `edits/<name>.json`, or `edits/<name>_graphics.py` if there are graphs | |
+| 6 | Preview | `uv run scripts/render.py edits/<name>.json` | `out/<name>_preview.mp4` |
+| 7 | Quality check | `scripts/review.sh out/<name>_preview.mp4` | defects fixed and re-rendered |
+| 8 | You watch it | | you approve |
+| 9 | Final | `uv run scripts/render.py edits/<name>.json --final` | `out/<name>.mp4` |
+
+For private footage, add `--no-gemini` in step 3 and skip step 7.
+
+## 4. The edit file
+
+```json
+{
+  "source": "converted/<name>.mp4",
+  "size": [1080, 1920],
+  "keep": [{"start": 0.4, "end": 4.5, "note": "hook"},
+           {"start": 5.3, "end": 45.8, "zoom": 1.08, "note": "zoom hides a jump cut"}],
+  "key": {"color": "0x386842", "similarity": 0.04, "blend": 0.01,
+          "crop_top": 670, "crop_left": 8, "crop_right": 32},
+  "background": "work/<name>/background.png",
+  "grade": "eq=contrast=1.04:saturation=1.06",
+  "captions": true
+}
+```
+
+`keep` times are source seconds. Other keys (titles, translated captions, overlays) are described at the top of `scripts/render.py`.
+
+## 5. Graphs
+Use `edits/example_graphics.py` as the example. It calls `setup(name)`, then `layer(start, end, draw)` once for each element, with `box`, `arrow` and `text` from `scripts/graphics.py`, and writes the edit file. Each element appears when it is spoken. Put graphs in empty space, away from the face and hands.
+
+## 6. Lessons
+- **Green screen:** test the key on one frame first. A bright screen worked at `similarity` 0.115; a dull one needed 0.04, and higher values erased hair and clothes.
+- **Cut times:** check `agy` times against `silences.json`; they are approximate.
+- **Tamil speech:** Whisper's transcript was unreliable. Use `agy`'s.
+- **Automatic captions** come from Whisper. For Tamil or translated captions use `caption_lines`, whose `say` phrases must match what Whisper hears.
+- **Complex scripts:** the renderer uses complex text shaping, needed for Tamil.
+- **Fast hands** can key badly because of motion blur.
