@@ -61,7 +61,15 @@ For private footage, add `--no-gemini` in step 3 and skip step 7.
 }
 ```
 
-`keep` times are source seconds. Other keys (titles, translated captions, overlays) are described at the top of `scripts/render.py`.
+`keep` times are source seconds.
+
+Caption options:
+- `"captions": true` takes the words from Whisper.
+- `"caption_lines": [{"start": 5.3, "end": 7.8, "text": "..."}]` shows your own lines at source times. It does not need Whisper (titles still do), so use it for Tamil, with times from `agy_transcript.txt`.
+- `"caption_lines": [{"say": "spoken phrase", "text": "..."}]` times each line by a phrase Whisper hears, and shows it until the next one.
+- `"caption_box": true` gives smaller captions on a dark box, for bright footage.
+
+Other keys (titles, translated captions, overlays) are described at the top of `scripts/render.py`.
 
 ## 5. Graphs
 Use `edits/example_graphics.py` as the example. It calls `setup(name)`, then `layer(start, end, draw)` once for each element, with `box`, `arrow` and `text` from `scripts/graphics.py`, and writes the edit file. Each element appears when it is spoken. Put graphs in empty space, away from the face and hands.
@@ -70,6 +78,6 @@ Use `edits/example_graphics.py` as the example. It calls `setup(name)`, then `la
 - **Green screen:** test the key on one frame first. A bright screen worked at `similarity` 0.115; a dull one needed 0.04, and higher values erased hair and clothes.
 - **Cut times:** check `agy` times against `silences.json`; they are approximate.
 - **Tamil speech:** Whisper's transcript was unreliable. Use `agy`'s.
-- **Automatic captions** come from Whisper. For Tamil or translated captions use `caption_lines`, whose `say` phrases must match what Whisper hears.
+- **Automatic captions** come from Whisper. For Tamil use timed `caption_lines` (section 4). For captions translated from English, the `say` form also works.
 - **Complex scripts:** the renderer uses complex text shaping, needed for Tamil.
 - **Fast hands** can key badly because of motion blur.

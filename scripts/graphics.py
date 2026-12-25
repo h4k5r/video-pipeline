@@ -21,7 +21,16 @@ def font(size, tamil):
     else:
         family = "Noto Sans Tamil" if tamil else "Noto Sans"
         path = subprocess.check_output(["fc-match", "-f", "%{file}", f"{family}:bold"], text=True)
-    return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.RAQM)
+    def face(index):
+        return ImageFont.truetype(path, size, index=index, layout_engine=ImageFont.Layout.RAQM)
+    if path.endswith(".ttc"):  # one file with several weights: pick the bold one
+        for i in range(8):
+            try:
+                if face(i).getname()[1] == "Bold":
+                    return face(i)
+            except OSError:
+                break
+    return face(0)
 
 def text(d, x, y, s, size=36, fill=WHITE, width=None):
     """Centred text; each script is drawn with its own font. Shrinks to fit width."""
