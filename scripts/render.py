@@ -7,8 +7,10 @@ Cut list keys (only "source" and "keep" are required):
   background  image that replaces the keyed green
   grade       ffmpeg filters applied to the footage, e.g. "eq=contrast=1.05"
   captions    true
+  caption_box true: smaller captions on a dark box, for bright footage
   fix_words   {"tarun": "Tarun"}
   caption_lines [{"say": "spoken phrase", "text": "caption to show"}]  replaces automatic captions
+                or [{"start", "end", "text"}] with source seconds, which skips Whisper (use for Tamil)
   size        [width, height] to work and export at
   overlays    [{"image", "x", "y", "start", "end"}]  start/end are source seconds
   titles      [{"text", "say": "phrase that triggers it", "until": "phrase" or seconds shown,
@@ -50,9 +52,17 @@ def find(words, phrase, after=0.0):
             return words[i]["start"]
     raise SystemExit(f"Title phrase not found in the cut audio: {phrase!r}")
 
+def tamil_font(text):
+    """Name the Tamil font outright: Linux font fallback takes some letters from a Grantha font."""
+    return re.sub(r"[\u0b80-\u0bff]+(?: +[\u0b80-\u0bff]+)*", lambda m: "{\\fnNoto Sans Tamil}" + m[0] + "{\\fn}", text)
+
 def write_ass(words, edit, duration, path):
     events = []
-    if lines := edit.get("caption_lines"):
+    lines = edit.get("caption_lines")
+    if lines and "start" in lines[0]:
+        for c in lines:
+            events.append((0, output_time(edit["keep"], c["start"]), output_time(edit["keep"], c["end"]), "Caption", c["text"]))
+    elif lines:
         # hand-written captions (e.g. a translation), each shown until the next one starts
         starts, after = [], 0.0
         for c in lines:
@@ -80,8 +90,11 @@ def write_ass(words, edit, duration, path):
         end = find(words, until, start) if isinstance(until, str) else start + until
         tag = f"{{\\pos({t['x']},{t['y']})\\fad(150,150)}}"
         events.append((1, start, min(end, duration), t.get("style", "Item"), tag + t["text"]))
-    path.write_text(ASS_HEADER + "".join(
-        f"Dialogue: {layer},{stamp(a)},{stamp(b)},{style},{text}\n" for layer, a, b, style, text in events))
+    header = ASS_HEADER
+    if edit.get("caption_box"):
+        header = header.replace(",54,&H00FFFFFF,&H00101010,&H80000000,-1,1,4,1,", ",40,&H00FFFFFF,&H00201810,&H00000000,-1,3,8,0,")
+    path.write_text(header + "".join(
+        f"Dialogue: {layer},{stamp(a)},{stamp(b)},{style},{tamil_font(text)}\n" for layer, a, b, style, text in events))
 
 def audio_parts(keep):
     parts = []
@@ -158,12 +171,14 @@ def main():
     if edit.get("captions") or edit.get("caption_lines") or edit.get("titles"):
         ass = ROOT / "work" / source.stem / f"{a.edit.stem}.ass"
         ass.parent.mkdir(parents=True, exist_ok=True)
-        # Transcribe the cut audio itself: re-timing the raw transcript drops and adds words.
-        wav = ass.with_suffix(".wav")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-filter_complex",
-                        ";".join(audio_parts(keep)), "-map", "[ac]", "-ac", "1", "-ar", "16000",
-                        str(wav)], check=True)
-        words = [w for s in transcribe(wav, "large-v3")["segments"] for w in s["words"]]
+        words, lines = [], edit.get("caption_lines")
+        if edit.get("titles") or not (lines and "start" in lines[0]):
+            # Transcribe the cut audio itself: re-timing the raw transcript drops and adds words.
+            wav = ass.with_suffix(".wav")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-filter_complex",
+                            ";".join(audio_parts(keep)), "-map", "[ac]", "-ac", "1", "-ar", "16000",
+                            str(wav)], check=True)
+            words = [w for s in transcribe(wav, "large-v3")["segments"] for w in s["words"]]
         write_ass(words, edit, sum(k["end"] - k["start"] for k in keep), ass)
         filters.append(f"ass={ass.relative_to(ROOT)}:shaping=complex")  # needed for Tamil, Hindi etc.
     if not a.final:

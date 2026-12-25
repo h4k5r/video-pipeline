@@ -13,3 +13,7 @@ edits/*
 # backgrounds differ per project
 assets/*
 !assets/.gitkeep
+
+# style reference videos differ per project
+reference/*
+!reference/.gitkeep
