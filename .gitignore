@@ -9,3 +9,7 @@ __pycache__/
 # per-video edits stay local; only the example is tracked
 edits/*
 !edits/example_graphics.py
+
+# backgrounds differ per project
+assets/*
+!assets/.gitkeep
